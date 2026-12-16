@@ -8,10 +8,12 @@ import com.kind.backend.dto.request.CreateUserRequest;
 import com.kind.backend.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.Value;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
 import jakarta.validation.Valid;
+import org.springframework.web.multipart.MultipartFile;
 
 
 import java.util.List;
@@ -59,5 +61,16 @@ public class UserController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long id) {
         userService.delete(id);
+    }
+
+    @PostMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public UserResponse uploadAvatar(@RequestParam("file") MultipartFile file) {
+        return userService.uploadAvatar(file);
+    }
+
+    @DeleteMapping("/me/avatar")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteAvatar() {
+        userService.deleteAvatar();
     }
 }

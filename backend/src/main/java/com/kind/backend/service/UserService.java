@@ -5,6 +5,7 @@ import com.kind.backend.dto.request.CreateUserRequest;
 import com.kind.backend.dto.request.UpdateUserRequest;
 import com.kind.backend.dto.response.UpdateProfileResponse;
 import com.kind.backend.dto.response.UserResponse;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -19,4 +20,6 @@ public interface UserService {
     void delete(Long id);
     void changePassword(ChangePasswordRequest request);
     UpdateProfileResponse updateProfile(UpdateUserRequest request);
+    UserResponse uploadAvatar(MultipartFile file);
+    void deleteAvatar();
 }

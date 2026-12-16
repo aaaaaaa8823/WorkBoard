@@ -30,6 +30,9 @@ public class User {
     @Column(nullable = false)
     private boolean active = true;
 
+    @Column(name = "avatar_path")
+    private String avatarPath;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "department_id")
     private Department department;

@@ -11,12 +11,19 @@ import com.kind.backend.service.RecognitionService;
 import com.kind.backend.security.JwtService;
 import com.kind.backend.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Реализация {@link UserService}
@@ -87,6 +94,7 @@ public class UserServiceImpl implements UserService {
         dto.setEmail(user.getEmail());
         dto.setRole(user.getRole());
         dto.setActive(user.isActive());
+        dto.setAvatarPath(user.getAvatarPath());
 
         if (user.getDepartment() != null) {
             dto.setDepartmentName(user.getDepartment().getName());
@@ -147,5 +155,76 @@ public class UserServiceImpl implements UserService {
         String token = jwtService.generateToken(user.getEmail());
 
         return new UpdateProfileResponse(toResponse(user), token, "Bearer");
+    }
+
+    @Value("${app.upload.avatars-dir:uploads/avatars}")
+    private String avatarsDir;
+
+    private User currentUser(){
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+    }
+
+    @Override
+    @Transactional
+    public UserResponse uploadAvatar(MultipartFile file){
+        if(file == null || file.isEmpty()){
+            throw new RuntimeException("File is Empty");
+        }
+
+        String contentType = file.getContentType();
+
+        if (contentType == null || !(
+                contentType.equals("image/jpeg")
+                        || contentType.equals("image/png")
+                        || contentType.equals("image/webp"))) {
+            throw new RuntimeException("Only JPEG, PNG, WEBP allowed");
+        }
+
+        User user = currentUser();
+
+        try{
+            Path dir = Path.of(avatarsDir);
+            Files.createDirectories(dir);
+
+            if (user.getAvatarPath() != null && !user.getAvatarPath().isBlank()) {
+                Path old = Path.of(user.getAvatarPath());
+                Files.deleteIfExists(old);
+            }
+
+            String original = file.getOriginalFilename();
+            String ext = "";
+            if (original != null && original.contains(".")) {
+                ext = original.substring(original.lastIndexOf('.'));
+            }
+            String storedName = user.getId() + "_" + UUID.randomUUID() + ext;
+            Path target = dir.resolve(storedName);
+
+            Files.copy(file.getInputStream(), target, StandardCopyOption.REPLACE_EXISTING);
+
+            String relativePath = avatarsDir + "/" + storedName;
+            user.setAvatarPath(relativePath.replace("\\", "/"));
+            userRepository.save(user);
+
+            return toResponse(user);
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to save avatar", e);
+        }
+        }
+
+    @Override
+    @Transactional
+    public void deleteAvatar() {
+        User user = currentUser();
+        if (user.getAvatarPath() == null || user.getAvatarPath().isBlank()) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(Path.of(user.getAvatarPath()));
+        } catch (IOException e) {
+        }
+        user.setAvatarPath(null);
+        userRepository.save(user);
     }
 }

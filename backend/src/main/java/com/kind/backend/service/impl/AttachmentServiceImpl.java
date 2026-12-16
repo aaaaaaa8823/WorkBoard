@@ -39,7 +39,7 @@ public class AttachmentServiceImpl implements AttachmentService {
     private final CommentRepository commentRepository;
     private final UserRepository userRepository;
 
-    @Value("${app.upload.dir:uploads}")
+    @Value("${app.upload.attachments-dir:uploads/attachments}")
     private String uploadDir;
 
     @Value("${app.upload.max-bytes:5242880}")

@@ -1,0 +1,5 @@
+ALTER TABLE users
+    ADD avatar_path VARCHAR(255);
+
+ALTER TABLE posts
+    ALTER COLUMN body TYPE VARCHAR(5000) USING (body::VARCHAR(5000));

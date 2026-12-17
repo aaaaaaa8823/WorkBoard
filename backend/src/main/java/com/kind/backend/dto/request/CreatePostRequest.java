@@ -15,6 +15,14 @@ public class CreatePostRequest {
     private String body;
 
     @NotBlank
+    @Size(max = 16)
+    private String space;
+
+    @NotBlank
+    @Size(max = 16)
+    private String publication;
+
+    @NotBlank
     private String type;
 
     private Long departmentId;

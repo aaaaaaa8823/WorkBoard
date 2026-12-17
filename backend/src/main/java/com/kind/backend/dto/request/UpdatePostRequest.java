@@ -16,6 +16,8 @@ public class UpdatePostRequest {
 
     private Long departmentId;
 
+    private String publication;
+
     /** true = пост для всех */
     private Boolean clearDepartment;
 }

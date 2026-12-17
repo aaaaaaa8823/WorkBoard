@@ -27,18 +27,24 @@ public class Post {
     private String body;
 
     @Column(nullable = false, length = 32)
-    private String type;
+    private String type; //PROJECT | ANNOUNCEMENT
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "author_id", nullable = false)
     private User author;
+
+    @Column(nullable = false, length = 16)
+    private String space = "DISCUSSION"; // DISCUSSION | TRAINING
+
+    @Column(nullable = false, length = 16)
+    private String publication = "PUBLISHED"; // DRAFT | PUBLISHED
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "department_id")
     private Department department;
 
     @Column(nullable = false, length = 16)
-    private String status = "ACTIVE";
+    private String status = "ACTIVE"; // ACTIVE | HIDDEN | DELETED
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

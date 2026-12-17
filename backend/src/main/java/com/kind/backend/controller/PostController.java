@@ -23,11 +23,12 @@ public class PostController {
 
     @GetMapping
     public List<PostResponse> list(
+            @RequestParam(required = false) String space,
             @RequestParam(required = false) Long departmentId,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String search
     ) {
-        return postService.list(departmentId, type, search);
+        return postService.list(space, departmentId, type, search);
     }
 
     @GetMapping("/recent")
@@ -58,6 +59,11 @@ public class PostController {
     @PostMapping("/{id}/restore")
     public PostResponse restore(@PathVariable Long id) {
         return postService.restore(id);
+    }
+
+    @PostMapping("/{id}/hide")
+    public PostResponse hide(@PathVariable Long id) {
+        return postService.hide(id);
     }
 
 }

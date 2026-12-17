@@ -21,8 +21,12 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class PostServiceImpl implements PostService {
-    private static final Set<String> ALLOWED_TYPES = Set.of(
+    private static final Set<String>  DISCUSSION_TYPES = Set.of(
             "PROJECT", "QUESTION", "INFO", "ANNOUNCEMENT", "IDEA"
+    );
+
+    private static final Set<String>  TRAINING_TYPES = Set.of(
+            "ONBOARDING", "INSTRUCTION"
     );
 
     private final PostRepository postRepository;
@@ -34,12 +38,27 @@ public class PostServiceImpl implements PostService {
     public PostResponse create(CreatePostRequest request){
         User author = currentUser();
 
-        String type = request.getType().trim().toUpperCase();
-
-        if(!ALLOWED_TYPES.contains(type)){
-            throw new RuntimeException("Invalid post type:" + request.getType());
+        String space = request.getSpace() == null || request.getSpace().isBlank()
+                ? "DISCUSSION"
+                : request.getSpace().trim().toUpperCase();
+        if (!Set.of("DISCUSSION", "TRAINING").contains(space)) {
+            throw new RuntimeException("Invalid space: " + space);
         }
 
+        if ("TRAINING".equals(space) && !isAdmin(author)) {
+            throw new RuntimeException("Only admin can create training posts");
+        }
+
+        String type = request.getType().trim().toUpperCase();
+        validateTypeForSpace(space, type);
+
+        String publication = "PUBLISHED";
+        if (request.getPublication() != null && !request.getPublication().isBlank()) {
+            publication = request.getPublication().trim().toUpperCase();
+        }
+        if (!Set.of("DRAFT", "PUBLISHED").contains(publication)) {
+            throw new RuntimeException("Invalid publication: " + publication);
+        }
         Department department = null;
         if(request.getDepartmentId() != null){
             department = departmentRepository.findById(request.getDepartmentId())
@@ -50,12 +69,31 @@ public class PostServiceImpl implements PostService {
         post.setTitle(request.getTitle().trim());
         post.setBody(request.getBody().trim());
         post.setType(type);
+        post.setSpace(space);
+        post.setPublication(publication);
+        post.setStatus("ACTIVE");
         post.setAuthor(author);
         post.setDepartment(department);
         post.setStatus("ACTIVE");
 
         return toResponse(postRepository.save(post));
 
+    }
+
+    private boolean isAdmin(User u) {
+        return "ADMIN".equalsIgnoreCase(u.getRole()) || "admin".equalsIgnoreCase(u.getRole());
+    }
+
+    private void validateTypeForSpace(String space, String type) {
+        if ("TRAINING".equals(space)) {
+            if (!TRAINING_TYPES.contains(type)) {
+                throw new RuntimeException("Invalid training type: " + type);
+            }
+        } else {
+            if (!DISCUSSION_TYPES.contains(type)) {
+                throw new RuntimeException("Invalid discussion type: " + type);
+            }
+        }
     }
 
     private PostResponse toResponse(Post p) {
@@ -65,6 +103,8 @@ public class PostServiceImpl implements PostService {
                 p.getBody(),
                 p.getType(),
                 p.getStatus(),
+                p.getSpace(),
+                p.getPublication(),
                 p.getAuthor().getId(),
                 p.getAuthor().getUsername(),
                 p.getDepartment() != null ? p.getDepartment().getId() : null,
@@ -109,14 +149,10 @@ public class PostServiceImpl implements PostService {
         }
         if (request.getType() != null && !request.getType().isBlank()) {
             String type = request.getType().trim().toUpperCase();
-
-            if (!ALLOWED_TYPES.contains(type)) {
-                throw new RuntimeException("Invalid post type: " + request.getType());
-            }
+            validateTypeForSpace(post.getSpace(), type);
             post.setType(type);
         }
 
-        //departmentId всегда с фронта при полном edit-форме
         if (request.getDepartmentId() != null) {
             Department department = departmentRepository.findById(request.getDepartmentId())
                     .orElseThrow(() -> new RuntimeException("Department not found"));
@@ -127,6 +163,29 @@ public class PostServiceImpl implements PostService {
              post.setDepartment(null);
          }
 
+        if (request.getPublication() != null && !request.getPublication().isBlank()) {
+            String pub = request.getPublication().trim().toUpperCase();
+            if (!Set.of("DRAFT", "PUBLISHED").contains(pub)) {
+                throw new RuntimeException("Invalid publication: " + pub);
+            }
+            post.setPublication(pub);
+        }
+
+        return toResponse(postRepository.save(post));
+    }
+
+    @Override
+    @Transactional
+    public PostResponse hide(Long id) {
+        Post post = postRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Post not found"));
+        if (!isAdmin(currentUser())) {
+            throw new RuntimeException("Only admin can hide posts");
+        }
+        if ("DELETED".equals(post.getStatus())) {
+            throw new RuntimeException("Post is deleted");
+        }
+        post.setStatus("HIDDEN");
         return toResponse(postRepository.save(post));
     }
 
@@ -146,18 +205,12 @@ public class PostServiceImpl implements PostService {
     public PostResponse restore(Long id) {
         Post post = postRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Post not found"));
-
-        User current = currentUser();
-        boolean admin = "ADMIN".equalsIgnoreCase(current.getRole())
-                || "admin".equalsIgnoreCase(current.getRole());
-        if (!admin) {
+        if (!isAdmin(currentUser())) {
             throw new RuntimeException("Only admin can restore posts");
         }
-
-        if (!"DELETED".equals(post.getStatus())) {
-            throw new RuntimeException("Post is not deleted");
+        if (!"HIDDEN".equals(post.getStatus())) {
+            throw new RuntimeException("Only hidden posts can be restored");
         }
-
         post.setStatus("ACTIVE");
         return toResponse(postRepository.save(post));
     }
@@ -172,13 +225,18 @@ public class PostServiceImpl implements PostService {
         }
     }
 
-    @Override
-    @Transactional(readOnly = true)
-    public List<PostResponse> list(Long departmentId, String type, String search) {
+    public List<PostResponse> list(String space, Long departmentId, String type, String search) {
+        String spaceFilter = (space == null || space.isBlank())
+                ? "DISCUSSION"
+                : space.trim().toUpperCase();
         String typeFilter = (type == null || type.isBlank()) ? null : type.trim().toUpperCase();
         String searchFilter = (search == null || search.isBlank()) ? null : search.trim();
 
-        return postRepository.findFeed(departmentId, typeFilter, searchFilter).stream().map(this::toResponse).toList();
+        return postRepository
+                .findFeed(spaceFilter, departmentId, typeFilter, searchFilter)
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 
     @Override

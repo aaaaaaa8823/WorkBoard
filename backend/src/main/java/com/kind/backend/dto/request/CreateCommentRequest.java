@@ -9,4 +9,5 @@ public class CreateCommentRequest {
     @NotBlank(message = "Comment body must not be empty")
     @Size(max = 2000)
     private String body;
+    private Long parentId;
 }

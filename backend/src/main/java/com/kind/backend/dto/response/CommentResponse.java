@@ -15,4 +15,6 @@ public class CommentResponse {
     private Long authorId;
     private String authorUsername;
     private LocalDateTime createdAt;
+    private Long parentId;
+    private boolean edited;
 }

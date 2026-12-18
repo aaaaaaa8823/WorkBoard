@@ -32,7 +32,26 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AttachmentServiceImpl implements AttachmentService {
 
-    private static final Set<String> ALLOWED_TYPES = Set.of("image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf");
+    private static final Set<String> ALLOWED_TYPES = Set.of(
+            // images
+            "image/jpeg",
+            "image/png",
+            "image/gif",
+            "image/webp",
+            // video
+            "video/mp4",
+            "video/webm",
+            "video/quicktime",      // .mov
+            // documents
+            "application/pdf",
+            "application/msword",   // .doc
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document", // .docx
+            "application/vnd.ms-powerpoint", // .ppt
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation", // .pptx
+            "application/vnd.ms-excel", // .xls
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
+            "text/plain"
+    );
 
     private final AttachmentRepository attachmentRepository;
     private final PostRepository postRepository;
@@ -121,7 +140,7 @@ public class AttachmentServiceImpl implements AttachmentService {
     @Transactional
     public AttachmentResponse uploadForComment(Long commentId, MultipartFile file) {
         User uploader = currentUser();
-        Comment comment = commentRepository.findByIdAndStatus(commentId, "ACTIVE")
+        Comment comment = commentRepository.findByIdAndStatus(commentId, Comment.ContentStatus.ACTIVE)
                 .orElseThrow(() -> new RuntimeException("Comment not found"));
 
         validateFile(file);

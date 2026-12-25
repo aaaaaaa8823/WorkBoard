@@ -10,6 +10,7 @@ import com.kind.backend.repository.CommentRepository;
 import com.kind.backend.repository.PostRepository;
 import com.kind.backend.repository.UserRepository;
 import com.kind.backend.service.CommentService;
+import com.kind.backend.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -26,6 +27,7 @@ public class CommentServiceImpl implements CommentService {
     private final CommentRepository commentRepository;
     private final PostRepository postRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     @Override
     @Transactional
@@ -40,9 +42,11 @@ public class CommentServiceImpl implements CommentService {
             throw new RuntimeException("Comment body must not be empty");
         }
 
+        User notifyRecipient = null;
         Comment parent = null;
+
         if (request.getParentId() != null) {
-            parent = commentRepository
+            Comment repliedTo = commentRepository
                     .findByIdAndStatus(request.getParentId(), Comment.ContentStatus.ACTIVE)
                     .orElseThrow(() -> new RuntimeException("Parent comment not found"));
 
@@ -50,9 +54,8 @@ public class CommentServiceImpl implements CommentService {
                 throw new RuntimeException("Parent comment belongs to another post");
             }
 
-            if (parent.getParent() != null){
-                parent = parent.getParent();
-            }
+            notifyRecipient = repliedTo.getAuthor();
+            parent = repliedTo.getParent() != null ? repliedTo.getParent() : repliedTo;
         }
 
         Comment comment = new Comment();
@@ -62,7 +65,13 @@ public class CommentServiceImpl implements CommentService {
         comment.setBody(text);
         comment.setStatus(Comment.ContentStatus.ACTIVE);
 
-        return toResponse(commentRepository.save(comment), false);
+        Comment saved = commentRepository.save(comment);
+
+        if (notifyRecipient != null) {
+            notificationService.notifyCommentReply(notifyRecipient, author, postId, saved.getId());
+        }
+
+        return toResponse(saved, false);
     }
 
     @Override
